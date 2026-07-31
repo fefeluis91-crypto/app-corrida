@@ -29,7 +29,7 @@
 
   <div class="card">
     <select id="preset" class="select-box" onchange="carregarPreset()">
-      <option value="continuo">🏃 20m Contínuo com Pico (10km/h + Tiro 12.0km/h)</option>
+      <option value="continuo">🏃 20m Contínuo com Pico (10km/h + Tiro 13.5km/h)</option>
       <option value="blocos5m">⚡ 20m em 4 Blocos de 5 Minutos</option>
       <option value="livre14km">🔥 20m Progressivo (Termina em 14km/h)</option>
     </select>
@@ -61,82 +61,76 @@
     const presets = {
       continuo: [
         { nome: "Aquecimento", duracao: 180, v: "6.5" },
-        { nome: "Ritmo de Cruzeiro", duracao: 360, v: "10.0" },
-        { nome: "Se prepara!", duracao: 180, v: "8.0" },
-        { nome: "Pico da Velocidade", duracao: 120, v: "12.0" },
-        { nome: "Volta ao Ritmo", duracao: 180, v: "10.0" },
+        { nome: "Ritmo de Cruzeiro", duracao: 420, v: "10.0" },
+        { nome: "Pico de Velocidade", duracao: 180, v: "13.5" },
+        { nome: "Volta ao Ritmo", duracao: 240, v: "10.0" },
         { nome: "Desaquecimento", duracao: 180, v: "5.5" }
       ],
       blocos5m: [
-        { nome: "Bloco 1: Aquecimento", duracao: 120, v: "6.0" },
-        { nome: "Bloco 1: Aquecimento", duracao: 300, v: "8.0" },
+        { nome: "Bloco 1: Aquecimento", duracao: 300, v: "7.0" },
         { nome: "Bloco 2: Corrida Firme", duracao: 300, v: "10.5" },
         { nome: "Bloco 3: Corrida Forte", duracao: 300, v: "11.5" },
         { nome: "Bloco 4: Soltar a Perna", duracao: 300, v: "6.0" }
       ],
       livre14km: [
-        { nome: "Aquecimento", duracao: 120, v: "7.0" },
+        { nome: "Aquecimento", duracao: 300, v: "7.0" },
         { nome: "Ritmo Base", duracao: 480, v: "10.5" },
-        { nome: "Sprint Final 14 km/h!", duracao: 60, v: "14.0" },
-
+        { nome: "Sprint Final 14 km/h!", duracao: 120, v: "14.0" },
         { nome: "Desaquecimento", duracao: 300, v: "5.5" }
       ]
-};
+    };
 
     let treino = presets.continuo;
     let faseAtual = 0;
     let tempoFaseRestante = treino[0].duracao;
     let tempoTotalCorrido = 0;
-    let tempoTotalTreino = treino.reduce(function(acc, t) { return acc + t.duracao; }, 0);
+    let tempoTotalTreino = treino.reduce((acc, t) => acc + t.duracao, 0);
     let timerId = null;
     let rodando = false;
-    let audioCtx = null;
+    let avisoVozDado = false;
 
-    function tocarBip(freq, duracao) {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        var osc = audioCtx.createOscillator();
-        var gain = audioCtx.createGain();
-        osc.frequency.value = freq || 800;
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + (duracao || 0.15));
-        osc.stop(audioCtx.currentTime + (duracao || 0.15));
-      } catch (e) {
-        console.log("Áudio aguardando interação do usuário.");
+    function falar(texto) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const mensagem = new SpeechSynthesisUtterance(texto);
+        mensagem.lang = 'pt-BR';
+        mensagem.rate = 1.1;
+        window.speechSynthesis.speak(mensagem);
       }
     }
 
     function formatarTempo(s) {
-      var min = Math.floor(s / 60).toString().padStart(2, '0');
-      var sec = (s % 60).toString().padStart(2, '0');
-      return min + ":" + sec;
+      const min = Math.floor(s / 60).toString().padStart(2, '0');
+      const sec = (s % 60).toString().padStart(2, '0');
+      return `${min}:${sec}`;
     }
 
     function carregarPreset() {
       if (rodando) toggleTimer();
-      var chave = document.getElementById('preset').value;
+      const chave = document.getElementById('preset').value;
       treino = presets[chave];
       resetTreino();
     }
 
     function atualizarTela() {
-      var atual = treino[faseAtual];
+      const atual = treino[faseAtual];
       document.getElementById('phase-title').innerText = atual.nome;
       document.getElementById('phase-timer').innerText = formatarTempo(tempoFaseRestante);
-      document.getElementById('speed-val').innerHTML = atual.v + ' <small style="font-size: 20px;">km/h</small>';
-      document.getElementById('total-timer').innerText = formatarTempo(tempoTotalCorrido) + " / " + formatarTempo(tempoTotalTreino);
+      document.getElementById('speed-val').innerHTML = `${atual.v} <small style="font-size: 20px;">km/h</small>`;
+      document.getElementById('total-timer').innerText = `${formatarTempo(tempoTotalCorrido)} / ${formatarTempo(tempoTotalTreino)}`;
 
-      var alertBox = document.getElementById('alert-box');
-      if (tempoFaseRestante <= 5 && tempoFaseRestante > 0 && faseAtual < treino.length - 1) {
-        var proxima = treino[faseAtual + 1];
-        document.getElementById('alert-msg').innerText = "MUDE PARA " + proxima.v + " km/h EM " + tempoFaseRestante + "s!";
+      const alertBox = document.getElementById('alert-box');
+      
+      // Fala o aviso 5 segundos antes de mudar
+      if (tempoFaseRestante === 5 && faseAtual < treino.length - 1 && !avisoVozDado) {
+        const proxima = treino[faseAtual + 1];
+        document.getElementById('alert-msg').innerText = `MUDE PARA ${proxima.v} km/h EM 5s!`;
         alertBox.classList.add('active');
-        tocarBip(900, 0.1);
-      } else {
+        falar(`Atenção! Mude para ${proxima.v.replace('.', ',')} quilômetros por hora em 5 segundos.`);
+        avisoVozDado = true;
+      } else if (tempoFaseRestante > 5) {
         alertBox.classList.remove('active');
+        avisoVozDado = false;
       }
     }
 
@@ -148,11 +142,12 @@
         if (faseAtual < treino.length - 1) {
           faseAtual++;
           tempoFaseRestante = treino[faseAtual].duracao;
-          tocarBip(1300, 0.4);
+          const novaFase = treino[faseAtual];
+          falar(`Aumente a velocidade para ${novaFase.v.replace('.', ',')} km/h`);
         } else {
           clearInterval(timerId);
           rodando = false;
-          tocarBip(1600, 0.8);
+          falar("Treino concluído! Excelente trabalho!");
           alert("Treino Concluído!");
           return;
         }
@@ -161,18 +156,19 @@
     }
 
     function toggleTimer() {
-      var btn = document.getElementById('btn-toggle');
+      const btn = document.getElementById('btn-toggle');
       if (!rodando) {
-        tocarBip(600, 0.1);
         rodando = true;
         timerId = setInterval(tick, 1000);
         btn.innerText = "Pausar";
         btn.className = "btn-pause";
+        falar(`Treino iniciado! Velocidade ${treino[faseAtual].v.replace('.', ',')} km/h`);
       } else {
         rodando = false;
         clearInterval(timerId);
         btn.innerText = "Continuar";
         btn.className = "btn-start";
+        falar("Treino pausado");
       }
     }
 
@@ -182,8 +178,9 @@
       faseAtual = 0;
       tempoFaseRestante = treino[0].duracao;
       tempoTotalCorrido = 0;
-      tempoTotalTreino = treino.reduce(function(acc, t) { return acc + t.duracao; }, 0);
-      var btn = document.getElementById('btn-toggle');
+      tempoTotalTreino = treino.reduce((acc, t) => acc + t.duracao, 0);
+      avisoVozDado = false;
+      const btn = document.getElementById('btn-toggle');
       btn.innerText = "Iniciar";
       btn.className = "btn-start";
       atualizarTela();
@@ -192,20 +189,6 @@
     window.onload = function() {
       atualizarTela();
     };
-
-        function falar(texto) {
-      if ('speechSynthesis' in window) {
-        // Cancela falas anteriores para não acumular
-        window.speechSynthesis.cancel(); 
-        
-        const mensagem = new SpeechSynthesisUtterance(texto);
-        mensagem.lang = 'pt-BR'; // Define a voz em português
-        mensagem.rate = 1.1;     // Velocidade da fala (1.0 é o normal)
-        mensagem.pitch = 1.0;    // Tom da voz
-        
-        window.speechSynthesis.speak(mensagem);
-      }
-    }
   </script>
 </body>
 </html>
