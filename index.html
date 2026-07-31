@@ -72,7 +72,18 @@
         { nome: "Volta", duracao: 240, v: "10.0" },
         { nome: "Soltar", duracao: 180, v: "5.5" }
       ],
-      // ... (outros presets mantidos)
+      blocos5m: [
+        { nome: "Bloco 1: Aquecimento", duracao: 300, v: "7.0" },
+        { nome: "Bloco 2: Corrida Firme", duracao: 300, v: "10.5" },
+        { nome: "Bloco 3: Corrida Forte", duracao: 300, v: "11.5" },
+        { nome: "Bloco 4: Soltar a Perna", duracao: 300, v: "6.0" }
+      ],
+      livre14km: [
+        { nome: "Aquecimento", duracao: 300, v: "7.0" },
+        { nome: "Ritmo Base", duracao: 480, v: "10.5" },
+        { nome: "Sprint Final 14 km/h!", duracao: 120, v: "14.0" },
+        { nome: "Desaquecimento", duracao: 300, v: "5.5" }
+      ]
     };
 
     let treino = presets.continuo;
@@ -85,20 +96,20 @@
 
     // --- FUNÇÕES DE ÁUDIO ---
 
-    // Toca o arquivo MP3 da pasta 'sons'
     function tocarSomFixo(arquivo) {
       const audio = new Audio(`sons/${arquivo}.mp3`);
       audio.play().catch(e => console.log("Erro áudio fixo:", e));
     }
 
-    // Função de Voz Robótica (apenas para números dinâmicos no meio)
     function falarRobotico(texto) {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const mensagem = new SpeechSynthesisUtterance(texto);
-        mensagem.lang = 'pt-BR';
-        mensagem.rate = 1.2; // Mais rapidinho pra acabar logo kkk
-        window.speechSynthesis.speak(mensagem);
+        if (texto) {
+          const mensagem = new SpeechSynthesisUtterance(texto);
+          mensagem.lang = 'pt-BR';
+          mensagem.rate = 1.2;
+          window.speechSynthesis.speak(mensagem);
+        }
       }
     }
 
@@ -110,7 +121,8 @@
 
     function carregarPreset() {
       if (rodando) toggleTimer();
-      treino = presets[document.getElementById('preset').value];
+      const chave = document.getElementById('preset').value;
+      treino = presets[chave];
       resetTreino();
     }
 
@@ -125,12 +137,10 @@
 
       const alertBox = document.getElementById('alert-box');
       
-      // Alerta Visual e Voz Robótica 5s antes
       if (tempoFaseRestante === 5 && faseAtual < treino.length - 1 && !avisoDado5s) {
         const proxima = treino[faseAtual + 1];
         document.getElementById('alert-msg').innerText = `MUDE PARA ${proxima.v} km/h EM 5s!`;
         alertBox.classList.add('active');
-        // Usa a voz robótica rápida só pra te avisar o número dinâmico
         falarRobotico(`Atenção. ${proxima.v.replace('.', ',')}`); 
         avisoDado5s = true;
       } else if (tempoFaseRestante > 5) {
@@ -148,11 +158,10 @@
           faseAtual++;
           tempoFaseRestante = treino[faseAtual].duracao;
         } else {
-          // TREINO FINALIZADO
           clearInterval(timerId);
           rodando = false;
-          falarRobotico(""); // Para qualquer fala robótica anterior
-          tocarSomFixo('final'); // TOCAR A VOZ SEXY DO FINAL!
+          falarRobotico("");
+          tocarSomFixo('final');
           alert("Treino Concluído! Excelente trabalho!");
           resetTreino();
           return;
@@ -165,8 +174,7 @@
       const btn = document.getElementById('btn-toggle');
       if (!rodando) {
         if (tempoTotalCorrido === 0) {
-          // PRIMEIRO INÍCIO DO TREINO
-          tocarSomFixo('inicio'); // TOCAR A VOZ SEXY DO INÍCIO!
+          tocarSomFixo('inicio');
         }
         rodando = true;
         timerId = setInterval(tick, 1000);
@@ -191,7 +199,7 @@
       const btn = document.getElementById('btn-toggle');
       btn.innerText = "Iniciar";
       btn.className = "btn-start";
-      falarRobotico(""); // Para qualquer fala robótica anterior
+      falarRobotico("");
       atualizarTela();
     }
 
