@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timer de Corrida Esteira</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background-color: #121212; color: #FFFFFF; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 15px; }
+    .card { background-color: #1E1E1E; width: 100%; max-width: 420px; border-radius: 20px; padding: 25px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    .select-box { width: 100%; padding: 12px; border-radius: 10px; background-color: #2C2C2C; color: #FFF; border: 1px solid #444; margin-bottom: 20px; font-size: 14px; font-weight: bold; }
+    .top-bar { display: flex; justify-content: space-between; font-size: 14px; color: #AAA; margin-bottom: 15px; font-weight: bold; }
+    .total-time { color: #00E676; }
+    .phase-title { font-size: 20px; font-weight: bold; color: #FF9800; text-transform: uppercase; }
+    .timer-phase { font-size: 72px; font-weight: bold; font-family: monospace; margin: 10px 0; color: #FFFFFF; }
+    .speed-box { background-color: #2C2C2C; padding: 15px; border-radius: 12px; margin: 15px 0; border: 2px solid #333; }
+    .speed-label { font-size: 12px; color: #AAA; text-transform: uppercase; }
+    .speed-value { font-size: 42px; font-weight: bold; color: #00E676; }
+    .alert-box { min-height: 50px; background-color: #332a15; border: 2px solid #FF9800; color: #FFC107; padding: 10px; border-radius: 10px; font-size: 16px; font-weight: bold; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s; }
+    .alert-box.active { opacity: 1; }
+    .controls { display: flex; gap: 10px; margin-top: 20px; }
+    button { flex: 1; padding: 15px; border: none; border-radius: 10px; font-weight: bold; font-size: 16px; cursor: pointer; text-transform: uppercase; }
+    .btn-start { background-color: #00E676; color: #000; }
+    .btn-pause { background-color: #FF9800; color: #000; }
+    .btn-reset { background-color: #CF6679; color: #FFF; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <select id="preset" class="select-box" onchange="carregarPreset()">
+      <option value="continuo">🏃 20m Contínuo com Pico (10km/h + Tiro 12.0km/h)</option>
+      <option value="blocos5m">⚡ 20m em 4 Blocos de 5 Minutos</option>
+      <option value="livre14km">🔥 20m Progressivo (Termina em 14km/h)</option>
+    </select>
+
+    <div class="top-bar">
+      <span>Tempo Total:</span>
+      <span id="total-timer" class="total-time">00:00 / 20:00</span>
+    </div>
+
+    <div id="phase-title" class="phase-title">Pronto para Correr</div>
+    <div id="phase-timer" class="timer-phase">00:00</div>
+
+    <div class="speed-box">
+      <div class="speed-label">Velocidade Atual</div>
+      <div id="speed-val" class="speed-value">0.0 <small style="font-size:20px;">km/h</small></div>
+    </div>
+
+    <div id="alert-box" class="alert-box">
+      ⚠️ <span id="alert-msg">Mudar velocidade em breve!</span>
+    </div>
+
+    <div class="controls">
+      <button id="btn-toggle" class="btn-start" onclick="toggleTimer()">Iniciar</button>
+      <button class="btn-reset" onclick="resetTreino()">Zerar</button>
+    </div>
+  </div>
+
+  <script>
+    const presets = {
+      continuo: [
+        { nome: "Aquecimento", duracao: 180, v: "6.5" },
+        { nome: "Ritmo de Cruzeiro", duracao: 360, v: "10.0" },
+        { nome: "Se prepara!", duracao: 180, v: "8.0" },
+        { nome: "Pico da Velocidade", duracao: 120, v: "12.0" },
+        { nome: "Volta ao Ritmo", duracao: 180, v: "10.0" },
+        { nome: "Desaquecimento", duracao: 180, v: "5.5" }
+      ],
+      blocos5m: [
+        { nome: "Bloco 1: Aquecimento", duracao: 120, v: "6.0" },
+        { nome: "Bloco 1: Aquecimento", duracao: 300, v: "8.0" },
+        { nome: "Bloco 2: Corrida Firme", duracao: 300, v: "10.5" },
+        { nome: "Bloco 3: Corrida Forte", duracao: 300, v: "11.5" },
+        { nome: "Bloco 4: Soltar a Perna", duracao: 300, v: "6.0" }
+      ],
+      livre14km: [
+        { nome: "Aquecimento", duracao: 120, v: "7.0" },
+        { nome: "Ritmo Base", duracao: 480, v: "10.5" },
+        { nome: "Sprint Final 14 km/h!", duracao: 60, v: "14.0" },
+
+        { nome: "Desaquecimento", duracao: 300, v: "5.5" }
+      ]
+    };
+
+    let treino = presets.continuo;
+    let faseAtual = 0;
+    let tempoFaseRestante = treino[0].duracao;
+    let tempoTotalCorrido = 0;
+    let tempoTotalTreino = treino.reduce(function(acc, t) { return acc + t.duracao; }, 0);
+    let timerId = null;
+    let rodando = false;
+    let audioCtx = null;
+
+    function tocarBip(freq, duracao) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.frequency.value = freq || 800;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + (duracao || 0.15));
+        osc.stop(audioCtx.currentTime + (duracao || 0.15));
+      } catch (e) {
+        console.log("Áudio aguardando interação do usuário.");
+      }
+    }
+
+    function formatarTempo(s) {
+      var min = Math.floor(s / 60).toString().padStart(2, '0');
+      var sec = (s % 60).toString().padStart(2, '0');
+      return min + ":" + sec;
+    }
+
+    function carregarPreset() {
+      if (rodando) toggleTimer();
+      var chave = document.getElementById('preset').value;
+      treino = presets[chave];
+      resetTreino();
+    }
+
+    function atualizarTela() {
+      var atual = treino[faseAtual];
+      document.getElementById('phase-title').innerText = atual.nome;
+      document.getElementById('phase-timer').innerText = formatarTempo(tempoFaseRestante);
+      document.getElementById('speed-val').innerHTML = atual.v + ' <small style="font-size: 20px;">km/h</small>';
+      document.getElementById('total-timer').innerText = formatarTempo(tempoTotalCorrido) + " / " + formatarTempo(tempoTotalTreino);
+
+      var alertBox = document.getElementById('alert-box');
+      if (tempoFaseRestante <= 5 && tempoFaseRestante > 0 && faseAtual < treino.length - 1) {
+        var proxima = treino[faseAtual + 1];
+        document.getElementById('alert-msg').innerText = "MUDE PARA " + proxima.v + " km/h EM " + tempoFaseRestante + "s!";
+        alertBox.classList.add('active');
+        tocarBip(900, 0.1);
+      } else {
+        alertBox.classList.remove('active');
+      }
+    }
+
+    function tick() {
+      if (tempoFaseRestante > 0) {
+        tempoFaseRestante--;
+        tempoTotalCorrido++;
+      } else {
+        if (faseAtual < treino.length - 1) {
+          faseAtual++;
+          tempoFaseRestante = treino[faseAtual].duracao;
+          tocarBip(1300, 0.4);
+        } else {
+          clearInterval(timerId);
+          rodando = false;
+          tocarBip(1600, 0.8);
+          alert("Treino Concluído!");
+          return;
+        }
+      }
+      atualizarTela();
+    }
+
+    function toggleTimer() {
+      var btn = document.getElementById('btn-toggle');
+      if (!rodando) {
+        tocarBip(600, 0.1);
+        rodando = true;
+        timerId = setInterval(tick, 1000);
+        btn.innerText = "Pausar";
+        btn.className = "btn-pause";
+      } else {
+        rodando = false;
+        clearInterval(timerId);
+        btn.innerText = "Continuar";
+        btn.className = "btn-start";
+      }
+    }
+
+    function resetTreino() {
+      clearInterval(timerId);
+      rodando = false;
+      faseAtual = 0;
+      tempoFaseRestante = treino[0].duracao;
+      tempoTotalCorrido = 0;
+      tempoTotalTreino = treino.reduce(function(acc, t) { return acc + t.duracao; }, 0);
+      var btn = document.getElementById('btn-toggle');
+      btn.innerText = "Iniciar";
+      btn.className = "btn-start";
+      atualizarTela();
+    }
+
+    window.onload = function() {
+      atualizarTela();
+    };
+  </script>
+</body>
+</html>
