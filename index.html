@@ -81,7 +81,7 @@
 
         { nome: "Desaquecimento", duracao: 300, v: "5.5" }
       ]
-    };
+};
 
     let treino = presets.continuo;
     let faseAtual = 0;
@@ -192,6 +192,20 @@
     window.onload = function() {
       atualizarTela();
     };
+
+        function falar(texto) {
+      if ('speechSynthesis' in window) {
+        // Cancela falas anteriores para não acumular
+        window.speechSynthesis.cancel(); 
+        
+        const mensagem = new SpeechSynthesisUtterance(texto);
+        mensagem.lang = 'pt-BR'; // Define a voz em português
+        mensagem.rate = 1.1;     // Velocidade da fala (1.0 é o normal)
+        mensagem.pitch = 1.0;    // Tom da voz
+        
+        window.speechSynthesis.speak(mensagem);
+      }
+    }
   </script>
 </body>
 </html>
