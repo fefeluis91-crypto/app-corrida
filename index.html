@@ -36,8 +36,8 @@
   <div class="card">
     <select id="preset" class="select-box" onchange="carregarPreset()">
       <option value="continuo">🏃 20m Contínuo com Pico (10km/h + Tiro 13.5)</option>
-      <option value="blocos5m">⚡ 20m em 4 Blocos de 5 Minutos</option>
-      <option value="livre14km">🔥 20m Progressivo (Termina em 14km/h)</option>
+      <option value="blocos5m">⚡ 21m em 4 Blocos de 5 Minutos</option>
+      <option value="livre14km">🔥 22m Progressivo (Termina em 14km/h)</option>
     </select>
 
     <div class="top-bar">
@@ -66,16 +66,19 @@
   <script>
     const presets = {
       continuo: [
-        { nome: "Aquecimento", duracao: 180, v: "6.5" },
+        { nome: "Aquecimento", duracao: 120, v: "6.5" },
+        { nome: "Começando", duracao: 180, v: "8.5" },
         { nome: "Cruzeiro", duracao: 420, v: "10.0" },
-        { nome: "Tiro!", duracao: 180, v: "13.5" },
+        { nome: "Tiro!", duracao: 180, v: "12.5" },
         { nome: "Volta", duracao: 240, v: "10.0" },
         { nome: "Soltar", duracao: 180, v: "5.5" }
       ],
       blocos5m: [
-        { nome: "Bloco 1: Aquecimento", duracao: 300, v: "7.0" },
-        { nome: "Bloco 2: Corrida Firme", duracao: 300, v: "10.5" },
-        { nome: "Bloco 3: Corrida Forte", duracao: 300, v: "11.5" },
+        { nome: "Bloco 1: Aquecimento", duracao: 120, v: "6.0" },
+        { nome: "Bloco 2: Corrida Firme", duracao: 300, v: "9.5" },
+        { nome: "Bloco 3: Corrida Forte", duracao: 180, v: "11.5" },
+        { nome: "Bloco 5: Corrida Reparadora", duracao: 180, v: "7.5" },
+        { nome: "Bloco 6: Corrida Finalizadora", duracao: 180, v: "10.5" },
         { nome: "Bloco 4: Soltar a Perna", duracao: 300, v: "6.0" }
       ],
       livre14km: [
