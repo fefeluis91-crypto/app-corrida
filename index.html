@@ -90,14 +90,40 @@
     let avisoVozDado = false;
 
     function falar(texto) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const mensagem = new SpeechSynthesisUtterance(texto);
-        mensagem.lang = 'pt-BR';
-        mensagem.rate = 1.1;
-        window.speechSynthesis.speak(mensagem);
-      }
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const mensagem = new SpeechSynthesisUtterance(texto);
+    mensagem.lang = 'pt-BR';
+    mensagem.rate = 1.05;
+
+    // Busca todas as vozes disponíveis no aparelho
+    const vozes = window.speechSynthesis.getVoices();
+    
+    // Procura por vozes de alta qualidade/naturais (Google, Natural, Siri, etc)
+    const vozBoa = vozes.find(v => 
+      v.lang.includes('pt') && (
+        v.name.includes('Natural') || 
+        v.name.includes('Google') || 
+        v.name.includes('Neural') || 
+        v.name.includes('Luciana') ||
+        v.name.includes('Felipe')
+      )
+    );
+
+    if (vozBoa) {
+      mensagem.voice = vozBoa;
     }
+
+    window.speechSynthesis.speak(mensagem);
+  }
+}
+
+// Garante que as vozes sejam carregadas no Chrome do celular
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices();
+  };
+}
 
     function formatarTempo(s) {
       const min = Math.floor(s / 60).toString().padStart(2, '0');
